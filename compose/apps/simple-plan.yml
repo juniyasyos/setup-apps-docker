@@ -1,0 +1,181 @@
+# Simple Plan — Backend API, Queue & Scheduler
+name: service-simple-plan
+
+services:
+  app:
+    extends:
+      file: ../base/php-base.yml
+      service: php-app-base
+    image: ${SIMPLE_PLAN_IMAGE:-simple-plan:v1.0.0}
+    container_name: simple-plan-app
+    working_dir: /var/www/simple-plan
+    env_file:
+      - ../../apps/simple-plan/.env.example
+    environment:
+      APP_NAME: "Simple Plan"
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      APP_WORKDIR: /var/www/simple-plan
+      PUBLIC_VOLUME: /var/www/simple-plan/public
+      APP_URL: "http://${HOST_IP:-127.0.0.1}:${SIMPLE_PLAN_HOST_PORT:-7400}"
+      FRONTEND_URL: "http://${HOST_IP:-127.0.0.1}:${FE_SIMPLE_PLAN_HOST_PORT:-7410}"
+      SANCTUM_STATEFUL_DOMAINS: "${HOST_IP:-127.0.0.1}:${FE_SIMPLE_PLAN_HOST_PORT:-7410},${HOST_IP:-127.0.0.1}:${SIMPLE_PLAN_HOST_PORT:-7400},localhost:${FE_SIMPLE_PLAN_HOST_PORT:-7410},localhost:${SIMPLE_PLAN_HOST_PORT:-7400},localhost,127.0.0.1"
+      TRUSTED_PROXIES: "*"
+
+      DB_CONNECTION: mysql
+      DB_HOST: database-core
+      DB_PORT: "3306"
+      DB_USERNAME: simple_plan_user
+      DB_PASSWORD: simple_plan_password
+      DB_DATABASE: simple_plan_db
+
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      SESSION_DRIVER: database
+
+      SKIP_PUBLIC_SYNC: "false"
+
+      FILESYSTEM_DISK: s3
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: password
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_BUCKET: simple-plan
+      AWS_URL: "http://${HOST_IP:-127.0.0.1}:${MINIO_API_PORT:-9090}/simple-plan"
+      AWS_TEMPORARY_URL: "http://${HOST_IP:-127.0.0.1}:${MINIO_API_PORT:-9090}"
+      AWS_ENDPOINT: http://minio:9000
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      BACKUP_AWS_BUCKET: simple-plan-backup
+      BACKUP_TEMPORARY_DIRECTORY: /var/www/simple-plan/storage/app/backup-temp
+      BACKUP_JOB_TIMEOUT: "3600"
+      RESTORE_JOB_TIMEOUT: "14400"
+      BACKUP_QUEUE_RETRY_AFTER: "14700"
+
+      # SSO dinonaktifkan sementara (gunakan login lokal /api/v1/auth/login)
+      USE_SSO: "false"
+      IAM_ENABLED: "false"
+      IAM_SYNC_ROLES: "false"
+      IAM_SYNC_UNIT_KERJA: "false"
+    shm_size: "256m"
+    volumes:
+      - simple-plan_storage:/var/www/simple-plan/storage
+      - simple-plan_bootstrap_cache:/var/www/simple-plan/bootstrap/cache
+      - simple-plan_public:/var/www/simple-plan/public
+    deploy:
+      resources:
+        limits:
+          memory: ${DEPLOY_MEMORY_LIMIT:-1G}
+          cpus: "${DEPLOY_CPUS_LIMIT:-1}"
+        reservations:
+          memory: 512M
+          cpus: "0.5"
+
+  queue:
+    extends:
+      file: ../base/php-base.yml
+      service: php-worker-base
+    image: ${SIMPLE_PLAN_IMAGE:-simple-plan:v1.0.0}
+    container_name: simple-plan-queue
+    working_dir: /var/www/simple-plan
+    env_file:
+      - ../../apps/simple-plan/.env.example
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      APP_WORKDIR: /var/www/simple-plan
+      DB_CONNECTION: mysql
+      DB_HOST: database-core
+      DB_PORT: "3306"
+      DB_USERNAME: simple_plan_user
+      DB_PASSWORD: simple_plan_password
+      DB_DATABASE: simple_plan_db
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: s3
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: password
+      AWS_BUCKET: simple-plan
+      AWS_URL: "http://${HOST_IP:-127.0.0.1}:${MINIO_API_PORT:-9090}/simple-plan"
+      AWS_TEMPORARY_URL: "http://${HOST_IP:-127.0.0.1}:${MINIO_API_PORT:-9090}"
+      AWS_ENDPOINT: http://minio:9000
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      BACKUP_AWS_BUCKET: simple-plan-backup
+      BACKUP_JOB_TIMEOUT: "3600"
+      RESTORE_JOB_TIMEOUT: "14400"
+      BACKUP_QUEUE_RETRY_AFTER: "14700"
+      USE_SSO: "false"
+      IAM_ENABLED: "false"
+    volumes:
+      - simple-plan_storage:/var/www/simple-plan/storage
+      - simple-plan_bootstrap_cache:/var/www/simple-plan/bootstrap/cache
+    command: >
+      artisan queue:work backup
+        --queue=backups,default
+        --sleep=3
+        --tries=1
+        --timeout=14400
+        --max-jobs=500
+        --max-time=14400
+    deploy:
+      resources:
+        limits:
+          memory: ${DEPLOY_MEMORY_LIMIT:-512M}
+          cpus: "${DEPLOY_CPUS_LIMIT:-1}"
+        reservations:
+          memory: 256M
+          cpus: "0.25"
+
+  scheduler:
+    extends:
+      file: ../base/php-base.yml
+      service: php-scheduler-base
+    image: ${SIMPLE_PLAN_IMAGE:-simple-plan:v1.0.0}
+    container_name: simple-plan-scheduler
+    working_dir: /var/www/simple-plan
+    env_file:
+      - ../../apps/simple-plan/.env.example
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      APP_WORKDIR: /var/www/simple-plan
+      DB_CONNECTION: mysql
+      DB_HOST: database-core
+      DB_PORT: "3306"
+      DB_USERNAME: simple_plan_user
+      DB_PASSWORD: simple_plan_password
+      DB_DATABASE: simple_plan_db
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: s3
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: password
+      AWS_BUCKET: simple-plan
+      AWS_ENDPOINT: http://minio:9000
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      BACKUP_AWS_BUCKET: simple-plan-backup
+      USE_SSO: "false"
+      IAM_ENABLED: "false"
+    volumes:
+      - simple-plan_storage:/var/www/simple-plan/storage
+      - simple-plan_bootstrap_cache:/var/www/simple-plan/bootstrap/cache
+    command: >
+      artisan schedule:work
+    deploy:
+      resources:
+        limits:
+          memory: ${DEPLOY_MEMORY_LIMIT:-512M}
+          cpus: "${DEPLOY_CPUS_LIMIT:-1}"
+        reservations:
+          memory: 128M
+          cpus: "0.2"
+
+volumes:
+  simple-plan_public:
+    external: true
+    name: base_simple-plan_public
+
+  simple-plan_storage:
+    external: true
+    name: base_simple-plan_storage
+
+  simple-plan_bootstrap_cache:
+    name: base_simple-plan_bootstrap_cache

@@ -70,7 +70,7 @@ services:
       MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-password}"
 
       # Pisahkan bucket dengan koma
-      MINIO_BUCKETS: "${MINIO_BUCKETS:-siimut,ikp,data-center,smsp,rbv,lms}"
+      MINIO_BUCKETS: "${MINIO_BUCKETS:-siimut,ikp,data-center,smsp,rbv,lms,simple-plan,simple-plan-backup}"
 
       # Contoh valid: 1gb, 5gb, 500mb
       MINIO_BUCKET_QUOTA: "${MINIO_BUCKET_QUOTA:-1gb}"
@@ -119,15 +119,24 @@ services:
             echo "✅ Bucket '$${bucket}' berhasil dibuat"
           fi
 
-          if [ "$${MINIO_PUBLIC_DOWNLOAD}" = "true" ]; then
-            echo "🔓 Mengatur policy public download untuk '$${bucket}'..."
-            mc anonymous set download "myminio/$${bucket}"
-            echo "✅ Public download aktif untuk '$${bucket}'"
-          else
-            echo "🔒 Public download dimatikan untuk '$${bucket}'..."
-            mc anonymous set none "myminio/$${bucket}" || true
-            echo "✅ Bucket '$${bucket}' tetap private"
-          fi
+          case "$${bucket}" in
+            *-backup|*-backups)
+              echo "🔒 Mengatur bucket backup '$${bucket}' menjadi private..."
+              mc anonymous set none "myminio/$${bucket}" || true
+              echo "✅ Bucket backup '$${bucket}' tetap private"
+              ;;
+            *)
+              if [ "$${MINIO_PUBLIC_DOWNLOAD}" = "true" ]; then
+                echo "🔓 Mengatur policy public download untuk '$${bucket}'..."
+                mc anonymous set download "myminio/$${bucket}"
+                echo "✅ Public download aktif untuk '$${bucket}'"
+              else
+                echo "🔒 Public download dimatikan untuk '$${bucket}'..."
+                mc anonymous set none "myminio/$${bucket}" || true
+                echo "✅ Bucket '$${bucket}' tetap private"
+              fi
+              ;;
+          esac
 
           if [ "$${MINIO_ENABLE_CORS}" = "true" ]; then
             echo "🌐 Mengatur CORS untuk '$${bucket}'..."

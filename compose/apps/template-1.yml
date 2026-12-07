@@ -16,7 +16,7 @@ services:
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_WORKDIR: /var/www/template-1
       PUBLIC_VOLUME: /var/www/template-1/public
-      APP_URL: "http://${HOST_IP:-localhost}:8400"
+      APP_URL: "http://${HOST_IP:-localhost}:${TEMPLATE_1_HOST_PORT:-8400}"
       TRUSTED_PROXIES: "*"
 
       DB_HOST: database-core

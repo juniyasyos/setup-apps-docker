@@ -140,4 +140,24 @@ CREATE USER IF NOT EXISTS 'template1_user_readonly'@'%'
 GRANT SELECT
   ON template1_db.* TO 'template1_user_readonly'@'%';
 
+-- =================================================
+-- simple_plan_db Database
+-- App: simple-plan
+-- =================================================
+CREATE DATABASE IF NOT EXISTS simple_plan_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'simple_plan_user'@'%' IDENTIFIED BY 'simple_plan_password';
+ALTER USER 'simple_plan_user'@'%' IDENTIFIED BY 'simple_plan_password';
+
+GRANT ALL PRIVILEGES
+  ON simple_plan_db.* TO 'simple_plan_user'@'%';
+
+CREATE USER IF NOT EXISTS 'simple_plan_readonly'@'%' IDENTIFIED BY 'SimplePlan@ReadOnly2025!';
+ALTER USER 'simple_plan_readonly'@'%' IDENTIFIED BY 'SimplePlan@ReadOnly2025!';
+
+GRANT SELECT
+  ON simple_plan_db.* TO 'simple_plan_readonly'@'%';
+
 FLUSH PRIVILEGES;

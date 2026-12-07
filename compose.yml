@@ -130,6 +130,28 @@ services:
     extends:
       file: compose/apps/template-1.yml
       service: scheduler
+
+  # Simple Plan - Backend API & Frontend React App
+  # BE Image: simple-plan:v1.0.0 | FE Image: fe-simple-plan:v1.0.0
+  app-simple-plan:
+    extends:
+      file: compose/apps/simple-plan.yml
+      service: app
+
+  app-fe-simple-plan:
+    extends:
+      file: compose/apps/fe-simple-plan.yml
+      service: fe-simple-plan
+
+  queue-simple-plan:
+    extends:
+      file: compose/apps/simple-plan.yml
+      service: queue
+
+  scheduler-simple-plan:
+    extends:
+      file: compose/apps/simple-plan.yml
+      service: scheduler
 # Named Volumes
 # Volume naming convention:
 #   {app}_{type}  →  e.g. siimut_storage, ikp_public
@@ -190,6 +212,14 @@ volumes:
   template-1_storage:
     driver: local
   template-1_bootstrap_cache:
+    driver: local
+
+  # ── SIMPLE-PLAN ──────────────────────────────────
+  simple-plan_public:
+    driver: local
+  simple-plan_storage:
+    driver: local
+  simple-plan_bootstrap_cache:
     driver: local
 
 ####################################################################################################

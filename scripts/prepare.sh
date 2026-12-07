@@ -205,8 +205,10 @@ get_app_status() {
         c_cloned="Yes "
     fi
 
-    # 2. Dockerfile — priority: apps/${name}/be.Dockerfile > apps/${name}/Dockerfile > docker/${name}/Dockerfile > sources/${dir}/Dockerfile
+    # 2. Dockerfile — priority: apps/${name}/be.Dockerfile > apps/${name#fe-}/fe.Dockerfile > apps/${name}/Dockerfile > docker/${name}/Dockerfile > sources/${dir}/Dockerfile
     if [ -f "${PROJECT_DIR}/apps/${name}/be.Dockerfile" ]; then
+        c_dockerfile="OK  "
+    elif [[ "$name" == fe-* ]] && [ -f "${PROJECT_DIR}/apps/${name#fe-}/fe.Dockerfile" ]; then
         c_dockerfile="OK  "
     elif [ -f "${PROJECT_DIR}/apps/${name}/Dockerfile" ]; then
         c_dockerfile="OK  "
@@ -326,7 +328,12 @@ show_app_detail() {
     local version=""
     
     local yml_file="${PROJECT_DIR}/apps/${target}/app.yml"
-    if [ -f "$yml_file" ]; then
+    if [ "$APP_ROLE" = "frontend" ] && [ -n "$APP_PAIR" ] && [ -f "${PROJECT_DIR}/apps/${APP_PAIR}/app.yml" ]; then
+        yml_file="${PROJECT_DIR}/apps/${APP_PAIR}/app.yml"
+        port=$(grep -E "^fe_port:" "$yml_file" | awk '{print $2}' | tr -d '\r"' || echo "")
+        version=$(grep -E "^fe_version:" "$yml_file" | awk '{print $2}' | tr -d '\r"' || echo "")
+        domain="127.0.0.1"
+    elif [ -f "$yml_file" ]; then
         database=$(grep -E "^database:" "$yml_file" | awk '{print $2}' | tr -d '\r' || echo "")
         db_user=$(grep -E "^db_user:" "$yml_file" | awk '{print $2}' | tr -d '\r' || echo "")
         db_password=$(grep -E "^db_password:" "$yml_file" | awk '{print $2}' | tr -d '\r' || echo "")
@@ -354,6 +361,9 @@ show_app_detail() {
     if [ -f "${PROJECT_DIR}/apps/${target}/be.Dockerfile" ]; then
         df_status="Ready"
         df_path="apps/${target}/be.Dockerfile"
+    elif [ "$APP_ROLE" = "frontend" ] && [ -n "$APP_PAIR" ] && [ -f "${PROJECT_DIR}/apps/${APP_PAIR}/fe.Dockerfile" ]; then
+        df_status="Ready"
+        df_path="apps/${APP_PAIR}/fe.Dockerfile"
     elif [ -f "${PROJECT_DIR}/apps/${target}/Dockerfile" ]; then
         df_status="Ready"
     elif [ -f "${PROJECT_DIR}/docker/${target}/Dockerfile" ]; then

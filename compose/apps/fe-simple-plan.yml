@@ -1,0 +1,22 @@
+services:
+  fe-simple-plan:
+    image: ${FE_SIMPLE_PLAN_IMAGE:-fe-simple-plan:v1.0.0}
+    container_name: fe-simple-plan
+    restart: unless-stopped
+
+    env_file:
+      - ../../apps/simple-plan/fe.env.example
+
+    environment:
+      BACKEND_BASE_URL: "http://${HOST_IP:-127.0.0.1}:${SIMPLE_PLAN_HOST_PORT:-7400}"
+      VITE_API_BASE_URL: "http://${HOST_IP:-127.0.0.1}:${SIMPLE_PLAN_HOST_PORT:-7400}/api/v1"
+
+    expose:
+      - "7410"
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7410/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

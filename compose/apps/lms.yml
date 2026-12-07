@@ -16,7 +16,7 @@ services:
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_WORKDIR: /var/www/lms
       PUBLIC_VOLUME: /var/www/lms/public
-      APP_URL: "http://${HOST_IP}:7100"
+      APP_URL: "http://${HOST_IP}:${LMS_HOST_PORT:-7100}"
       TRUSTED_PROXIES: "*"
       DB_CONNECTION: mysql
       DB_HOST: database-core

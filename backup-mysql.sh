@@ -78,6 +78,7 @@ declare -A APP_DBS=(
     ["rbv_db"]="rbv_user:rbv-password"
     ["smsp_db"]="smsp_user:smsp-password"
     ["template1_db"]="template1_user:template1_password"
+    ["simple_plan_db"]="simple_plan_user:simple_plan_password"
 )
 
 # Pindai file .env di folder env/ dan apps/*/ untuk menemukan database aplikasi tambahan

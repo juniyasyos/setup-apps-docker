@@ -414,21 +414,35 @@ cmd_build() {
 # Up / Down
 # ──────────────────────────────────────────────
 cmd_up() {
-    local mode="${1:-}"
-    if [ "$mode" = "--prod" ]; then
-        "${SCRIPT_DIR}/scripts/deploy.sh" up --prod
-    else
-        "${SCRIPT_DIR}/scripts/deploy.sh" up --dev
-    fi
+    local mode_flag=""
+    case "${1:-}" in
+        --prod|--dev|--local)
+            mode_flag="$1"
+            ;;
+        "")
+            mode_flag="--$(_resolve_mode)"
+            ;;
+        *)
+            mode_flag="$1"
+            ;;
+    esac
+    "${SCRIPT_DIR}/scripts/deploy.sh" up "$mode_flag"
 }
 
 cmd_down() {
-    local mode="${1:-}"
-    if [ "$mode" = "--prod" ]; then
-        "${SCRIPT_DIR}/scripts/deploy.sh" down --prod
-    else
-        "${SCRIPT_DIR}/scripts/deploy.sh" down --dev
-    fi
+    local mode_flag=""
+    case "${1:-}" in
+        --prod|--dev|--local)
+            mode_flag="$1"
+            ;;
+        "")
+            mode_flag="--$(_resolve_mode)"
+            ;;
+        *)
+            mode_flag="$1"
+            ;;
+    esac
+    "${SCRIPT_DIR}/scripts/deploy.sh" down "$mode_flag"
 }
 
 # ──────────────────────────────────────────────
@@ -539,12 +553,42 @@ cmd_exec() {
 # Logs
 # ──────────────────────────────────────────────
 cmd_logs() {
-    local app="${1:-}"
-    if [ -z "$app" ]; then
-        log_error "Usage: ./rsch logs <app>"
+    if [ $# -eq 0 ]; then
+        log_error "Usage: ./rsch logs <app> [--be|--fe]"
         exit 1
     fi
-    $(_compose_cmd) logs -f --tail=100 "app-${app}" "queue-${app}"
+
+    local target_be=true
+    local target_fe=true
+    local app=""
+    for arg in "$@"; do
+        if [ "$arg" = "--be" ]; then
+            target_fe=false
+        elif [ "$arg" = "--fe" ]; then
+            target_be=false
+        elif [ -z "$app" ]; then
+            app="$arg"
+        fi
+    done
+
+    if [ -z "$app" ]; then
+        log_error "Usage: ./rsch logs <app> [--be|--fe]"
+        exit 1
+    fi
+
+    local all_apps=()
+    read -ra expanded <<< "$(_expand_app_services "$app" "$target_be" "$target_fe")"
+    for ea in "${expanded[@]}"; do
+        all_apps+=("$ea")
+    done
+
+    local services=()
+    for a in "${all_apps[@]}"; do
+        services+=("app-${a}")
+        grep -q -E "^queue:\s*true" "${SCRIPT_DIR}/apps/${a}/app.yml" 2>/dev/null && services+=("queue-${a}")
+    done
+
+    $(_compose_cmd) logs -f --tail=100 "${services[@]}"
 }
 
 # ──────────────────────────────────────────────
@@ -569,8 +613,14 @@ cmd_health() {
 # ──────────────────────────────────────────────
 cmd_db() {
     local action="${1:-}"
+    if [ "$action" = "import-sqlite" ]; then
+        shift || true
+        "${SCRIPT_DIR}/scripts/import-sqlite-simple-plan.sh" "$@"
+        return
+    fi
+
     local db_container="database-core"
-    if ! docker ps --format '{{.Names}}' | grep -q "^database-core$" && docker ps --format '{{.Names}}' | grep -q "^database-service$"; then
+    if command -v docker >/dev/null 2>&1 && ! docker ps --format '{{.Names}}' | grep -q "^database-core$" && docker ps --format '{{.Names}}' | grep -q "^database-service$"; then
         db_container="database-service"
     fi
     local root_pass="rootpass123"
@@ -602,10 +652,11 @@ cmd_db() {
             docker exec -it "${db_container}" mysql -u root -p"${root_pass}"
             ;;
         *)
-            log_error "Usage: ./rsch db <init|shell>"
+            log_error "Usage: ./rsch db <init|shell|import-sqlite>"
             echo ""
-            echo "  init   Run SQL init scripts on the running DB container (safe, no data loss)"
-            echo "  shell  Open a MySQL root shell inside the DB container"
+            echo "  init           Run SQL init scripts on the running DB container (safe, no data loss)"
+            echo "  shell          Open a MySQL root shell inside the DB container"
+            echo "  import-sqlite  Migrate & import simple-plan SQLite data into MySQL (--export-only supported)"
             exit 1
             ;;
     esac

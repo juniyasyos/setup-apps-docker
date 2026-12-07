@@ -15,6 +15,8 @@ x-apps: &apps
   fe_smsp:   { port: 7250 }
   rbv:    { port: 7300 }
   template-1: { port: 8400 }
+  simple-plan: { port: 7400 }
+  fe_simple_plan: { port: 7410 }
 
 x-web-ports: &web-ports
   - "${WEB_PORTAL_PORT:-1000}:1000"
@@ -26,6 +28,8 @@ x-web-ports: &web-ports
   - "${FE_SMSP_HOST_PORT:-7250}:7250"
   - "${RBV_HOST_PORT:-7300}:7300"
   - "${TEMPLATE_1_HOST_PORT:-8400}:8400"
+  - "${SIMPLE_PLAN_HOST_PORT:-7400}:7400"
+  - "${FE_SIMPLE_PLAN_HOST_PORT:-7410}:7410"
 
 x-web-volumes: &web-volumes
   - template-1_public:/var/www/template-1/public:ro
@@ -48,6 +52,8 @@ x-web-volumes: &web-volumes
   - rbv_storage:/var/www/rbv/storage:ro
   - smsp_public:/var/www/smsp/public:ro
   - smsp_storage:/var/www/smsp/storage:ro
+  - simple-plan_public:/var/www/simple-plan/public:ro
+  - simple-plan_storage:/var/www/simple-plan/storage:ro
 
 services:
   web:
@@ -104,4 +110,8 @@ volumes:
   template-1_public:
     driver: local
   template-1_storage:
+    driver: local
+  simple-plan_public:
+    driver: local
+  simple-plan_storage:
     driver: local

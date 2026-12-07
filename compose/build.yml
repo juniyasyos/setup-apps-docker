@@ -214,3 +214,42 @@ services:
         BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-manual}"
     image: juniyasyos/template-1:${TEMPLATE_1_VERSION:-v1.0.0}
     pull_policy: never
+
+  ####################################################################################################
+  # Simple Plan (Backend + Frontend)
+  ####################################################################################################
+  simple-plan:
+    build:
+      context: ..
+      dockerfile: apps/simple-plan/be.Dockerfile
+      args:
+        UID: "1000"
+        GID: "1000"
+        TZ: "Asia/Jakarta"
+        APP_NAME: "Simple Plan"
+        APP_ENV: "local"
+        APP_DIR: "simple-plan/be"
+        DB_HOST: "database-core"
+        DB_USERNAME: "simple_plan_user"
+        DB_PASSWORD: "simple_plan_password"
+        DB_DATABASE: "simple_plan_db"
+        AWS_ACCESS_KEY_ID: "admin"
+        AWS_SECRET_ACCESS_KEY: "password"
+        AWS_BUCKET: "simple-plan"
+        AWS_URL: "http://127.0.0.1:9090/simple-plan"
+        AWS_ENDPOINT: "http://minio:9000"
+        BUILD_TIMESTAMP: "${BUILD_TIMESTAMP:-manual}"
+    image: simple-plan:${SIMPLE_PLAN_VERSION:-v1.0.0}
+    pull_policy: never
+
+  fe-simple-plan:
+    image: ${FE_SIMPLE_PLAN_IMAGE:-fe-simple-plan:${FE_SIMPLE_PLAN_VERSION:-v1.0.0}}
+    build:
+      context: ../sources/simple-plan/fe
+      dockerfile: ../../../apps/simple-plan/fe.Dockerfile
+      additional_contexts:
+        app_cfg: ../apps/simple-plan
+      args:
+        APP_NAME: fe-simple-plan
+        BACKEND_BASE_URL: "http://127.0.0.1:7400"
+        VITE_API_BASE_URL: VITE_API_BASE_URL_PLACEHOLDER

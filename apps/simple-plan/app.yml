@@ -1,0 +1,43 @@
+# Simple Plan — Helpdesk, Asset & Design Management Platform
+name: simple-plan
+role: backend
+has_frontend: true
+repo: https://github.com/RSCH-Platform/simple-plan-api.git
+branch: develop
+source_dir: simple-plan/be
+image: simple-plan
+version: v1.0.0
+port: 7400
+domain: simple-plan.local
+database: simple_plan_db
+db_user: simple_plan_user
+db_password: simple_plan_password
+queue: true
+scheduler: true
+php_version: "8.4"
+has_prod_env: false
+has_local_deps: false
+description: Simple Plan - Backend API (Helpdesk, Inventory & Design Management)
+
+fe_name: fe-simple-plan
+fe_type: frontend-static
+fe_framework: react-vite
+fe_repo: https://github.com/RSCH-Platform/Simple-Plan-FE.git
+fe_branch: develop
+fe_image: fe-simple-plan
+fe_version: v1.0.0
+fe_has_prod_env: false
+fe_has_local_deps: false
+fe_description: FE-Simple-Plan - Simple Plan Frontend React App
+fe_source_dir: simple-plan/fe
+fe_dockerfile: apps/simple-plan/fe.Dockerfile
+fe_port: 7410
+fe_nginx:
+  enabled: true
+  listen_port: 7410
+  upstream_service: fe-simple-plan
+  upstream_port: 7410
+fe_env:
+  NODE_ENV: production
+  BACKEND_BASE_URL: "http://${HOST_IP:-127.0.0.1}:${SIMPLE_PLAN_HOST_PORT:-7400}"
+  VITE_API_BASE_URL: "http://${HOST_IP:-127.0.0.1}:${SIMPLE_PLAN_HOST_PORT:-7400}/api/v1"

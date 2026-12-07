@@ -13,6 +13,8 @@ services:
       - "${FE_SMSP_HOST_PORT:-7250}:7250"
       - "${RBV_HOST_PORT:-7300}:7300"
       - "${TEMPLATE_1_HOST_PORT:-8400}:8400"
+      - "${SIMPLE_PLAN_HOST_PORT:-7400}:7400"
+      - "${FE_SIMPLE_PLAN_HOST_PORT:-7410}:7410"
 
   # Production overrides: optimized workers, production settings
   app-siimut:
@@ -46,6 +48,11 @@ services:
       APP_DEBUG: "false"
 
   app-template-1:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+
+  app-simple-plan:
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
