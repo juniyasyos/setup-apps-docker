@@ -2,7 +2,7 @@
 
 services:
   minio:
-    image: quay.io/minio/minio:latest
+    image: ${MINIO_IMAGE:-docker.io/coollabsio/minio:latest}
     container_name: minio-core
     restart: unless-stopped
 
@@ -57,7 +57,7 @@ services:
           cpus: "0.15"
 
   minio-init:
-    image: quay.io/minio/mc:latest
+    image: ${MINIO_MC_IMAGE:-docker.io/bitnamilegacy/minio-client:latest}
     container_name: minio-core-init
     restart: "no"
 

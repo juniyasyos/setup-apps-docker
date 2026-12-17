@@ -3,7 +3,7 @@ name: simple-plan
 role: backend
 has_frontend: true
 repo: https://github.com/RSCH-Platform/simple-plan-api.git
-branch: develop
+branch: main
 source_dir: simple-plan/be
 image: simple-plan
 version: v1.0.0

@@ -50,11 +50,32 @@ services:
       RESTORE_JOB_TIMEOUT: "14400"
       BACKUP_QUEUE_RETRY_AFTER: "14700"
 
-      # SSO dinonaktifkan sementara (gunakan login lokal /api/v1/auth/login)
-      USE_SSO: "false"
-      IAM_ENABLED: "false"
-      IAM_SYNC_ROLES: "false"
-      IAM_SYNC_UNIT_KERJA: "false"
+      # IAM / SSO Configuration
+      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-true}"
+      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-true}"
+      IAM_APP_KEY: "${SIMPLE_PLAN_IAM_APP_KEY:-simple-plan}"
+      IAM_BASE_URL: "http://${HOST_IP:-127.0.0.1}:${IAM_HOST_PORT:-8100}"
+      IAM_ISSUER: "http://${HOST_IP:-127.0.0.1}:${IAM_HOST_PORT:-8100}"
+      IAM_JWT_SECRET: "${IAM_JWT_SECRET:-base64:G8w0qytVP8V+Mml5pYqm90R9m7AdfltGk1GCXMGq2qw=}"
+      IAM_JWT_ALGORITHM: "${IAM_JWT_ALGORITHM:-HS256}"
+      IAM_IDENTIFIER_FIELD: "${SIMPLE_PLAN_IAM_IDENTIFIER_FIELD:-nip}"
+      IAM_SYNC_ROLES: "${IAM_SYNC_ROLES:-true}"
+      IAM_SYNC_UNIT_KERJA: "${IAM_SYNC_UNIT_KERJA:-true}"
+      IAM_UNIT_KERJA_MODEL: 'App\Models\IamUnitKerja'
+      IAM_LOGOUT_URL: "http://${HOST_IP:-127.0.0.1}:${IAM_HOST_PORT:-8100}/logout"
+      IAM_ROLE_GUARD_NAME: "web"
+      IAM_ALLOW_ROLELESS_SSO: "true"
+      IAM_USER_SYNC_MODE: "push"
+      IAM_ROLE_SYNC_MODE: "push"
+      IAM_USER_SYNC_FROM_IAM_ALLOW_CREATE: "true"
+      IAM_ROLE_SYNC_FROM_IAM_ALLOW_CREATE: "true"
+      IAM_BACKCHANNEL_METHOD: "jwt"
+      IAM_BACKCHANNEL_VERIFY: "true"
+      IAM_BACKCHANNEL: "http://web:8100"
+      IAM_VERIFY_ENDPOINT: "http://web:8100/api/sso/verify"
+      IAM_REFRESH_TOKEN_ENDPOINT: "http://web:8100/api/sso/token/refresh"
+      IAM_BACKCHANNEL_USER_APPLICATIONS_ENDPOINT: "http://web:8100/api/users/applications/detail"
+      IAM_USER_APPLICATIONS_ENDPOINT: "http://web:8100/api/users/applications/detail"
     shm_size: "256m"
     volumes:
       - simple-plan_storage:/var/www/simple-plan/storage
@@ -102,8 +123,8 @@ services:
       BACKUP_JOB_TIMEOUT: "3600"
       RESTORE_JOB_TIMEOUT: "14400"
       BACKUP_QUEUE_RETRY_AFTER: "14700"
-      USE_SSO: "false"
-      IAM_ENABLED: "false"
+      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-true}"
+      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-true}"
     volumes:
       - simple-plan_storage:/var/www/simple-plan/storage
       - simple-plan_bootstrap_cache:/var/www/simple-plan/bootstrap/cache
@@ -152,8 +173,8 @@ services:
       AWS_ENDPOINT: http://minio:9000
       AWS_USE_PATH_STYLE_ENDPOINT: "true"
       BACKUP_AWS_BUCKET: simple-plan-backup
-      USE_SSO: "false"
-      IAM_ENABLED: "false"
+      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-true}"
+      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-true}"
     volumes:
       - simple-plan_storage:/var/www/simple-plan/storage
       - simple-plan_bootstrap_cache:/var/www/simple-plan/bootstrap/cache
