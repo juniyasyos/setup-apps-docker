@@ -19,6 +19,9 @@ services:
       PUBLIC_VOLUME: /var/www/public-shared
       LOG_LEVEL: debug
       DB_HOST: database-core
+      HOST_IP: "${HOST_IP:-localhost}"
+      SIMPLE_PLAN_HOST_PORT: "${SIMPLE_PLAN_HOST_PORT:-7400}"
+      FE_SIMPLE_PLAN_HOST_PORT: "${FE_SIMPLE_PLAN_HOST_PORT:-7410}"
       APP_URL: "http://${HOST_IP}:${IAM_HOST_PORT:-8100}"
       IAM_ISSUER: "http://${HOST_IP}:${IAM_HOST_PORT:-8100}"
       IAM_HOME_URL: "http://${HOST_IP}:${IAM_HOST_PORT:-8100}"
