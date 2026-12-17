@@ -51,8 +51,8 @@ services:
       BACKUP_QUEUE_RETRY_AFTER: "14700"
 
       # IAM / SSO Configuration
-      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-true}"
-      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-true}"
+      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-false}"
+      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-false}"
       IAM_APP_KEY: "${SIMPLE_PLAN_IAM_APP_KEY:-simple-plan}"
       IAM_HOST: "http://${HOST_IP:-localhost}:${IAM_HOST_PORT:-8100}"
       IAM_BASE_URL: "http://${HOST_IP:-localhost}:${IAM_HOST_PORT:-8100}"
@@ -124,8 +124,8 @@ services:
       BACKUP_JOB_TIMEOUT: "3600"
       RESTORE_JOB_TIMEOUT: "14400"
       BACKUP_QUEUE_RETRY_AFTER: "14700"
-      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-true}"
-      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-true}"
+      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-false}"
+      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-false}"
     volumes:
       - simple-plan_storage:/var/www/simple-plan/storage
       - simple-plan_bootstrap_cache:/var/www/simple-plan/bootstrap/cache
@@ -174,8 +174,8 @@ services:
       AWS_ENDPOINT: http://minio:9000
       AWS_USE_PATH_STYLE_ENDPOINT: "true"
       BACKUP_AWS_BUCKET: simple-plan-backup
-      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-true}"
-      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-true}"
+      USE_SSO: "${SIMPLE_PLAN_USE_SSO:-false}"
+      IAM_ENABLED: "${SIMPLE_PLAN_IAM_ENABLED:-false}"
     volumes:
       - simple-plan_storage:/var/www/simple-plan/storage
       - simple-plan_bootstrap_cache:/var/www/simple-plan/bootstrap/cache
