@@ -103,6 +103,7 @@ COMMANDS:
     down [--dev|--prod] Stop all services
     down-all-service    Stop all apps and infrastructure
     use <dev|prod|local> Set global environment mode
+    sso <on|off|status> Toggle or inspect SSO/IAM per app
     run-app <app>...    Start specific app(s) (e.g. run-app siimut ikp)
     down-app <app>...   Stop specific app(s). Add -v to remove volumes
     restart <app>       Restart a specific app service
@@ -136,6 +137,9 @@ EXAMPLES:
     ./rsch up --prod
     ./rsch logs siimut
     ./rsch infra up
+    ./rsch sso status simple-plan
+    ./rsch sso off simple-plan --all --apply
+    ./rsch sso on simple-plan --dev --apply
 EOF
 }
 
@@ -663,6 +667,181 @@ cmd_db() {
 }
 
 # ──────────────────────────────────────────────
+# SSO — toggle or inspect SSO/IAM per app
+# Usage:
+#   ./rsch sso status [app|all]
+#   ./rsch sso on|off <app> [--local|--dev|--prod|--all] [--apply]
+# ──────────────────────────────────────────────
+_sso_upsert_env() {
+    local file="$1" key="$2" value="$3"
+    [ -f "$file" ] || return 0
+    if grep -qE "^${key}=" "$file"; then
+        sed -i -E "s|^${key}=.*|${key}=${value}|" "$file"
+    else
+        printf '\n%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+_sso_read_env_val() {
+    local file="$1" key="$2"
+    [ -f "$file" ] || return 0
+    grep -E "^${key}=" "$file" | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]' || true
+}
+
+_sso_app_prefix() {
+    echo "$1" | tr '[:lower:]-' '[:upper:]_'
+}
+
+_sso_print_app_status() {
+    local app="$1"
+    local prefix; prefix="$(_sso_app_prefix "$app")"
+    local active_mode; active_mode="$(_resolve_mode)"
+    local env_file; env_file="$(_resolve_env_file)"
+
+    local mode_val; mode_val="$(_sso_read_env_val "$env_file" "${prefix}_IAM_ENABLED")"
+    local ex_val; ex_val="$(_sso_read_env_val "${SCRIPT_DIR}/apps/${app}/.env.example" "IAM_ENABLED")"
+
+    local live_status="not running"
+    if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -q "^${app}-app$"; then
+        local live_val
+        live_val="$(docker exec "${app}-app" php -r 'echo getenv("IAM_ENABLED") ?: "false";' 2>/dev/null || echo "unknown")"
+        live_status="running (IAM_ENABLED=${live_val})"
+    fi
+
+    printf "  %-14s | %-6s env: %-7s | .env.example: %-7s | container: %s\n" \
+        "$app" "$active_mode" "${mode_val:-default}" "${ex_val:--}" "$live_status"
+}
+
+cmd_sso() {
+    local action="${1:-status}"
+    if [ $# -gt 0 ]; then
+        shift
+    fi
+
+    if [ "$action" = "status" ]; then
+        local target="${1:-simple-plan}"
+        log_header "SSO / IAM Status (active mode: $(_resolve_mode))"
+        if [ "$target" = "all" ]; then
+            local app_dir
+            for app_dir in "${SCRIPT_DIR}"/apps/*/; do
+                local app_name; app_name="$(basename "$app_dir")"
+                [ "$app_name" = "iam" ] && continue
+                _sso_print_app_status "$app_name"
+            done
+        else
+            if [ ! -d "${SCRIPT_DIR}/apps/${target}" ]; then
+                log_error "App '${target}' not found in apps/."
+                exit 1
+            fi
+            _sso_print_app_status "$target"
+        fi
+        return 0
+    fi
+
+    if [ "$action" != "on" ] && [ "$action" != "off" ]; then
+        log_error "Usage: ./rsch sso <on|off|status> [app] [--local|--dev|--prod|--all] [--apply]"
+        exit 1
+    fi
+
+    local enabled="true"
+    [ "$action" = "off" ] && enabled="false"
+
+    local app=""
+    local target_mode=""
+    local apply_changes=false
+
+    for arg in "$@"; do
+        case "$arg" in
+            --local) target_mode="local" ;;
+            --dev)   target_mode="dev" ;;
+            --prod)  target_mode="prod" ;;
+            --all)   target_mode="all" ;;
+            --apply) apply_changes=true ;;
+            -*)
+                log_error "Unknown option: $arg"
+                exit 1
+                ;;
+            *)
+                if [ -z "$app" ]; then
+                    app="$arg"
+                else
+                    log_error "Unexpected argument: $arg"
+                    exit 1
+                fi
+                ;;
+        esac
+    done
+
+    if [ -z "$app" ]; then
+        log_error "Usage: ./rsch sso ${action} <app> [--local|--dev|--prod|--all] [--apply]"
+        exit 1
+    fi
+
+    if [ ! -d "${SCRIPT_DIR}/apps/${app}" ]; then
+        log_error "App '${app}' not found in apps/."
+        exit 1
+    fi
+
+    if [ -z "$target_mode" ]; then
+        target_mode="$(_resolve_mode)"
+    fi
+
+    local prefix; prefix="$(_sso_app_prefix "$app")"
+    local modes_to_update=()
+    if [ "$target_mode" = "all" ]; then
+        modes_to_update=(local dev prod)
+    else
+        modes_to_update=("$target_mode")
+    fi
+
+    for m in "${modes_to_update[@]}"; do
+        local mfile="${SCRIPT_DIR}/env/${m}.env"
+        _sso_upsert_env "$mfile" "${prefix}_USE_SSO" "$enabled"
+        _sso_upsert_env "$mfile" "${prefix}_IAM_ENABLED" "$enabled"
+        log_success "Updated env/${m}.env: ${prefix}_USE_SSO=${enabled}, ${prefix}_IAM_ENABLED=${enabled}"
+    done
+
+    # Ensure compose/apps/<app>.yml reads ${PREFIX_USE_SSO} and ${PREFIX_IAM_ENABLED}
+    local compose_app_file="${SCRIPT_DIR}/compose/apps/${app}.yml"
+    if [ -f "$compose_app_file" ]; then
+        sed -i -E "s|(USE_SSO:[[:space:]]*).*|\1\"\${${prefix}_USE_SSO:-${enabled}}\"|" "$compose_app_file"
+        sed -i -E "s|(IAM_ENABLED:[[:space:]]*).*|\1\"\${${prefix}_IAM_ENABLED:-${enabled}}\"|" "$compose_app_file"
+        log_success "Updated compose/apps/${app}.yml defaults -> ${enabled}"
+    fi
+
+    # Update apps/<app>/.env.example and local sources/.env if present
+    local example_env="${SCRIPT_DIR}/apps/${app}/.env.example"
+    if [ -f "$example_env" ]; then
+        _sso_upsert_env "$example_env" "USE_SSO" "$enabled"
+        _sso_upsert_env "$example_env" "IAM_ENABLED" "$enabled"
+        log_success "Updated apps/${app}/.env.example -> ${enabled}"
+    fi
+
+    local source_env=""
+    if [ -f "${SCRIPT_DIR}/sources/${app}/be/.env" ]; then
+        source_env="${SCRIPT_DIR}/sources/${app}/be/.env"
+    elif [ -f "${SCRIPT_DIR}/sources/${app}/.env" ]; then
+        source_env="${SCRIPT_DIR}/sources/${app}/.env"
+    fi
+    if [ -n "$source_env" ]; then
+        _sso_upsert_env "$source_env" "USE_SSO" "$enabled"
+        _sso_upsert_env "$source_env" "IAM_ENABLED" "$enabled"
+        log_success "Updated ${source_env#${SCRIPT_DIR}/} -> ${enabled}"
+    fi
+
+    if [ "$apply_changes" = true ]; then
+        local services=("app-${app}")
+        grep -q -E "^queue:[[:space:]]*true" "${SCRIPT_DIR}/apps/${app}/app.yml" 2>/dev/null && services+=("queue-${app}")
+        grep -q -E "^scheduler:[[:space:]]*true" "${SCRIPT_DIR}/apps/${app}/app.yml" 2>/dev/null && services+=("scheduler-${app}")
+        log_info "Recreating ${services[*]} with $(_resolve_mode) env..."
+        $(_compose_cmd) up -d --force-recreate "${services[@]}"
+        log_success "Applied SSO=${enabled} to running ${app} containers."
+    else
+        log_info "Run './rsch run-app ${app}' or add '--apply' to recreate running containers."
+    fi
+}
+
+# ──────────────────────────────────────────────
 # Infrastructure
 # ──────────────────────────────────────────────
 cmd_infra() {
@@ -819,6 +998,7 @@ case "$COMMAND" in
     down)       cmd_down "$@" ;;
     down-all-service) cmd_down_all_service "$@" ;;
     use)        cmd_use "$@" ;;
+    sso)        cmd_sso "$@" ;;
     run-app)    cmd_run_app "$@" ;;
     down-app)   cmd_down_app "$@" ;;
     restart)    cmd_restart "$@" ;;
